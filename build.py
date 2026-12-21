@@ -1,6 +1,6 @@
 # ব্যবহার: posts.json এডিট করে `python build.py` চালান। সাইটের সব পেজ নতুন করে তৈরি হবে।
 import json, html, pathlib
-SITE_URL = "https://YOUR-USERNAME.github.io/YOUR-REPO"   # <-- হোস্ট করার পর আপনার আসল ঠিকানা বসান (শেষে / দেবেন না)
+SITE_URL = "https://mdmohibullahmia99-afk.github.io/dindolil"   # সাইটের ঠিকানা (শেষে / দেবেন না)
 SITE_NAME = "দ্বীন ও দলিল"
 SITE_DESC = "বাংলা ভাষায় ইসলামিক আর্টিকেল, প্রশ্নোত্তর, কুরআন, হাদিস, সীরাত ও ইতিহাস বিষয়ক লেখা।"
 CATS = ["ইসলাম", "কুরআন", "হাদিস", "সীরাত ও ইতিহাস", "তুলনামূলক ধর্মতত্ত্ব", "প্রশ্নোত্তর"]
@@ -25,7 +25,6 @@ def page(title, desc, url, rel, inner, extra_head="", nav=""):
         f'<footer><div class="wrap">© {e(SITE_NAME)}</div></footer>')
 
 out = root
-(out / "p").mkdir(exist_ok=True)
 nav = '<nav aria-label="ক্যাটাগরি"><button data-c="" aria-current="true">সব</button>' + "".join(f'<button data-c="{e(c)}">{e(c)}</button>' for c in CATS) + "</nav>"
 js = """<script>
 var c="",q="",P=document.querySelectorAll('.post'),E=document.getElementById('empty');
@@ -34,24 +33,30 @@ document.querySelectorAll('nav button').forEach(function(b){b.onclick=function()
 document.getElementById('q').oninput=function(){q=this.value.trim();f()};
 </script>"""
 items = "".join(
-    f'<a class="post" href="p/{e(p["id"])}.html" data-cat="{e(p["cat"])}"><div class="meta"><span class="tag">{e(p["cat"])}</span>{e(p["date"])}</div>'
+    f'<a class="post" href="{e(p["id"])}.html" data-cat="{e(p["cat"])}"><div class="meta"><span class="tag">{e(p["cat"])}</span>{e(p["date"])}</div>'
     f'<h2>{e(p["title"])}</h2><p>{e(p["body"][0])}</p></a>' for p in posts)
 items += '<div class="empty" id="empty" hidden>কোনো লেখা পাওয়া যায়নি। অন্য ক্যাটাগরি বা অন্য শব্দ দিয়ে খুঁজুন।</div>'
 (out / "index.html").write_text(page(f"{SITE_NAME} – বাংলা ইসলামিক আর্টিকেল", SITE_DESC, "", "", items + js, nav=nav), encoding="utf-8")
 
 for p in posts:
     body = "".join(f"<p>{e(t)}</p>" for t in p["body"])
-    inner = (f'<article><a class="back" href="../index.html">← সব লেখা</a><div class="meta"><span class="tag">{e(p["cat"])}</span>{e(p["date"])}</div>'
+    inner = (f'<article><a class="back" href="index.html">← সব লেখা</a><div class="meta"><span class="tag">{e(p["cat"])}</span>{e(p["date"])}</div>'
              f'<h1>{e(p["title"])}</h1>{body}</article>')
     ld = json.dumps({"@context": "https://schema.org", "@type": "Article", "headline": p["title"],
                      "datePublished": p["iso"], "inLanguage": "bn", "articleSection": p["cat"],
-                     "mainEntityOfPage": f'{SITE_URL}/p/{p["id"]}.html'}, ensure_ascii=False).replace("<", "\\u003c")
+                     "mainEntityOfPage": f'{SITE_URL}/{p["id"]}.html'}, ensure_ascii=False).replace("<", "\\u003c")
     desc = p["body"][0][:150]
-    (out / "p" / f'{p["id"]}.html').write_text(
-        page(f'{p["title"]} – {SITE_NAME}', desc, f'p/{p["id"]}.html', "../", inner,
+    (out / f'{p["id"]}.html').write_text(
+        page(f'{p["title"]} – {SITE_NAME}', desc, f'{p["id"]}.html', "", inner,
              extra_head=f'<script type="application/ld+json">{ld}</script>'), encoding="utf-8")
 
-urls = [""] + [f'p/{p["id"]}.html' for p in posts]
+# posts.json-এ নেই এমন পুরোনো লেখার পেজ মুছে ফেলা (অন্য ফাইল, যেমন গুগলের যাচাই ফাইল, ছোঁয়া হয় না)
+keep = {p["id"] + ".html" for p in posts} | {"index.html"}
+for f in out.glob("*.html"):
+    if f.name not in keep and 'rel="canonical"' in f.read_text(encoding="utf-8", errors="ignore"):
+        f.unlink()
+
+urls = [""] + [f'{p["id"]}.html' for p in posts]
 (out / "sitemap.xml").write_text('<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">'
     + "".join(f"<url><loc>{SITE_URL}/{u}</loc></url>" for u in urls) + "</urlset>", encoding="utf-8")
 (out / "robots.txt").write_text(f"User-agent: *\nAllow: /\nSitemap: {SITE_URL}/sitemap.xml\n", encoding="utf-8")
